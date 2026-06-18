@@ -23,11 +23,14 @@ except (AttributeError, ValueError):
 # or `uvicorn backend.main:app` (run from the project root).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from typing import Optional
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from agents import load_store_data, run_pipeline
-from llm import llm_status
+from llm import check_key, llm_status
 
 DATA_PATH = os.path.join(os.path.dirname(__file__), "store_data.json")
 
@@ -107,9 +110,30 @@ app.add_middleware(
 )
 
 
+class KeyBody(BaseModel):
+    api_key: Optional[str] = None
+
+
+def _engine_summary(state) -> dict:
+    """Report which engine actually produced the run's decisions (and any error),
+    rather than just whether a key was present."""
+    engines, error = set(), None
+    items = list(state["triage"]) + list(state["support"]) + list(state["inventory"]["low_stock_flags"])
+    for it in items:
+        engines.add(it.get("engine"))
+        if it.get("engine_error") and not error:
+            error = it["engine_error"]
+    if "gemini" in engines:
+        return {"engine": "gemini", "label": "Gemini live (gemini-2.0-flash)", "error": None}
+    if error:
+        short = error.splitlines()[0][:160]
+        return {"engine": "fallback", "label": f"Fallback used — Gemini call failed: {short}", "error": error}
+    return {"engine": "fallback", "label": "Fallback heuristic (no API key set)", "error": None}
+
+
 @app.get("/")
 def root():
-    return {"service": "AMnova Commerce OS", "llm": llm_status(), "endpoints": ["/data", "/run"]}
+    return {"service": "AMnova Commerce OS", "llm": llm_status(), "endpoints": ["/data", "/run", "/test-key"]}
 
 
 @app.get("/data")
@@ -118,13 +142,28 @@ def get_data():
     return load_store_data(DATA_PATH)
 
 
+@app.post("/test-key")
+def test_key(body: Optional[KeyBody] = None):
+    """Validate a Gemini API key with one tiny live call (used by Settings)."""
+    api_key = body.api_key if body else None
+    return check_key(api_key)
+
+
 @app.post("/run")
-def run():
-    """Run the LangGraph multi-agent pipeline and return structured results."""
+def run(body: Optional[KeyBody] = None):
+    """Run the LangGraph multi-agent pipeline and return structured results.
+
+    An optional `api_key` in the JSON body (from the in-app Settings page) is
+    used for this run; otherwise the server key / backend/.env applies.
+    """
+    api_key = body.api_key if body and body.api_key else None
     store_data = load_store_data(DATA_PATH)
-    state = run_pipeline(store_data)
+    state = run_pipeline(store_data, api_key=api_key)
+    summary = _engine_summary(state)
     return {
-        "llm": llm_status(),
+        "llm": summary["label"],
+        "engine": summary["engine"],
+        "engine_error": summary["error"],
         "log": state["log"],
         "triage": state["triage"],
         "inventory": state["inventory"],

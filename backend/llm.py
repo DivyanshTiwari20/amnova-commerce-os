@@ -2,7 +2,9 @@
 Gemini LLM helper for AMnova Commerce OS.
 
 Primary path: Google Gemini (gemini-2.0-flash) via the google-generativeai
-library, reading GEMINI_API_KEY from the environment.
+library. The API key can come from (in priority order):
+  1. a key passed at request time (the in-app Settings page), or
+  2. the GEMINI_API_KEY environment variable / backend/.env.
 
 If no key is configured (or a call fails), we fall back to a deterministic,
 clearly-labeled heuristic so the whole multi-agent pipeline still runs
@@ -16,8 +18,7 @@ import re
 
 MODEL_NAME = "gemini-2.0-flash"
 
-_model = None
-_init_error = None
+_genai = None  # cached imported module
 
 
 def _load_dotenv():
@@ -36,37 +37,41 @@ def _load_dotenv():
             os.environ.setdefault(key, value)
 
 
-def _get_model():
-    """Lazily configure and cache the Gemini model. Returns None if unavailable."""
-    global _model, _init_error
-    if _model is not None or _init_error is not None:
-        return _model
-
-    _load_dotenv()
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        _init_error = "GEMINI_API_KEY not set"
-        return None
-
-    try:
+def _import_genai():
+    global _genai
+    if _genai is None:
         import google.generativeai as genai
 
-        genai.configure(api_key=api_key)
-        _model = genai.GenerativeModel(MODEL_NAME)
-        return _model
-    except Exception as exc:  # pragma: no cover - depends on runtime env
-        _init_error = f"Gemini init failed: {exc}"
-        return None
+        _genai = genai
+    return _genai
 
 
-def gemini_available() -> bool:
-    return _get_model() is not None
+def resolve_key(api_key: str | None = None) -> str | None:
+    """A request-supplied key wins; otherwise fall back to env / backend/.env."""
+    if api_key:
+        return api_key.strip()
+    _load_dotenv()
+    return os.environ.get("GEMINI_API_KEY")
 
 
-def llm_status() -> str:
-    if gemini_available():
-        return f"Gemini live ({MODEL_NAME})"
-    return f"fallback heuristic ({_init_error or 'no key'})"
+def key_source(api_key: str | None = None) -> str:
+    if api_key:
+        return "user-provided key"
+    if resolve_key():
+        return "server key"
+    return "no key"
+
+
+def llm_status(api_key: str | None = None) -> str:
+    if resolve_key(api_key):
+        return f"Gemini live ({MODEL_NAME}, {key_source(api_key)})"
+    return "fallback heuristic (no API key)"
+
+
+def _model_for(key: str):
+    genai = _import_genai()
+    genai.configure(api_key=key)
+    return genai.GenerativeModel(MODEL_NAME)
 
 
 def _extract_json(text: str) -> dict:
@@ -82,17 +87,18 @@ def _extract_json(text: str) -> dict:
     return json.loads(match.group(0))
 
 
-def reason_json(prompt: str, fallback: dict) -> dict:
+def reason_json(prompt: str, fallback: dict, api_key: str | None = None) -> dict:
     """
     Ask Gemini to reason and return a JSON object. The prompt MUST instruct the
     model to reply with JSON only. On any failure we return `fallback` (tagged
     engine="fallback"); on success the parsed dict is tagged engine="gemini".
     """
-    model = _get_model()
-    if model is None:
+    key = resolve_key(api_key)
+    if not key:
         return {**fallback, "engine": "fallback"}
 
     try:
+        model = _model_for(key)
         response = model.generate_content(
             prompt,
             generation_config={"temperature": 0.2, "response_mime_type": "application/json"},
@@ -102,3 +108,20 @@ def reason_json(prompt: str, fallback: dict) -> dict:
         return data
     except Exception as exc:  # pragma: no cover - network / parsing issues
         return {**fallback, "engine": "fallback", "engine_error": str(exc)}
+
+
+def check_key(api_key: str | None = None) -> dict:
+    """Validate a key with one tiny live call. Used by the Settings page."""
+    key = resolve_key(api_key)
+    if not key:
+        return {"ok": False, "engine": "fallback", "message": "No API key provided."}
+    try:
+        model = _model_for(key)
+        model.generate_content("Reply with the single word: ok")
+        return {
+            "ok": True,
+            "engine": "gemini",
+            "message": f"Key works — {MODEL_NAME} responded successfully.",
+        }
+    except Exception as exc:
+        return {"ok": False, "engine": "fallback", "message": str(exc)[:400]}

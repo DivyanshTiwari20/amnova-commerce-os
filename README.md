@@ -89,11 +89,24 @@ AMnova Commerce OS/
 
 ## API
 
-| Method | Endpoint | Description                                                        |
-| ------ | -------- | ------------------------------------------------------------------ |
-| `GET`  | `/data`  | Raw store data (orders + inventory).                               |
-| `POST` | `/run`   | Runs the LangGraph pipeline; returns every agent's decisions, reasoning, and final order statuses. |
-| `GET`  | `/`      | Service info + current LLM engine.                                 |
+| Method | Endpoint    | Description                                                        |
+| ------ | ----------- | ----------------------------------------------------------------- |
+| `GET`  | `/data`     | Raw store data (orders + inventory).                              |
+| `POST` | `/run`      | Runs the LangGraph pipeline; returns every agent's decisions, reasoning, and final order statuses. Accepts an optional `{ "api_key": "..." }` body. |
+| `POST` | `/test-key` | Validates a Gemini key with one tiny live call (used by Settings).|
+| `GET`  | `/`         | Service info + current LLM engine.                                |
+
+### Bring-your-own-key (in-app Settings)
+
+You don't have to touch any files or environment variables to use a live key.
+Open the **⚙ Settings** panel in the dashboard, paste a Google Gemini API key,
+**Test key**, and **Save**. The key is stored only in your **browser**
+(`localStorage`) and sent with each `POST /run`. This means anyone using a
+deployed instance can supply their own key if the server's key is missing or out
+of quota. Leave it empty to run on the deterministic fallback.
+
+Key priority on the backend: **request key (Settings) → `GEMINI_API_KEY` env /
+`backend/.env`**.
 
 ---
 

@@ -28,6 +28,7 @@ from llm import reason_json
 # --------------------------------------------------------------------------- #
 class OpsState(TypedDict, total=False):
     store_data: Dict[str, Any]          # raw store data (orders + inventory)
+    api_key: str                        # optional request-supplied Gemini key
     triage: List[Dict[str, Any]]        # per-order risk decisions
     inventory: Dict[str, Any]           # stock checks + reorder notes
     support: List[Dict[str, Any]]       # drafted customer replies
@@ -107,6 +108,7 @@ def _triage_fallback(order: Dict[str, Any]) -> Dict[str, Any]:
 
 def triage_agent(state: OpsState) -> OpsState:
     orders = state["store_data"]["orders"]
+    api_key = state.get("api_key")
     results: List[Dict[str, Any]] = []
 
     for order in orders:
@@ -119,7 +121,7 @@ def triage_agent(state: OpsState) -> OpsState:
             "Reply with JSON only: "
             '{"decision":"fulfill|review|hold","risk_score":0-100,"reason":"one short sentence"}'
         )
-        out = reason_json(prompt, fallback)
+        out = reason_json(prompt, fallback, api_key)
         results.append(
             {
                 "order_number": order["order_number"],
@@ -127,6 +129,7 @@ def triage_agent(state: OpsState) -> OpsState:
                 "risk_score": out.get("risk_score", fallback["risk_score"]),
                 "reason": out.get("reason", fallback["reason"]),
                 "engine": out.get("engine", "fallback"),
+                "engine_error": out.get("engine_error"),
             }
         )
 
@@ -144,6 +147,7 @@ def triage_agent(state: OpsState) -> OpsState:
 # --------------------------------------------------------------------------- #
 def inventory_agent(state: OpsState) -> OpsState:
     data = state["store_data"]
+    api_key = state.get("api_key")
     stock = {item["sku"]: dict(item) for item in data["inventory"]}
     triage_by_order = {t["order_number"]: t for t in state["triage"]}
 
@@ -188,7 +192,7 @@ def inventory_agent(state: OpsState) -> OpsState:
                 f'reorder_threshold={item["reorder_threshold"]} suggested_reorder_qty={item["reorder_qty"]}\n\n'
                 'Reply with JSON only: {"note":"one short sentence"}'
             )
-            out = reason_json(prompt, fallback)
+            out = reason_json(prompt, fallback, api_key)
             flags.append(
                 {
                     "sku": sku,
@@ -198,6 +202,7 @@ def inventory_agent(state: OpsState) -> OpsState:
                     "reorder_qty": item["reorder_qty"],
                     "reorder_note": out.get("note", fallback["note"]),
                     "engine": out.get("engine", "fallback"),
+                    "engine_error": out.get("engine_error"),
                 }
             )
 
@@ -222,6 +227,7 @@ def inventory_agent(state: OpsState) -> OpsState:
 # Node 3 — SupportAgent (customer replies, aware of upstream decisions)
 # --------------------------------------------------------------------------- #
 def support_agent(state: OpsState) -> OpsState:
+    api_key = state.get("api_key")
     triage_by_order = {t["order_number"]: t for t in state["triage"]}
     inv_by_order = {p["order_number"]: p for p in state["inventory"]["per_order"]}
     orders = state["store_data"]["orders"]
@@ -268,13 +274,14 @@ def support_agent(state: OpsState) -> OpsState:
             f"Already delayed: {delayed}\n\n"
             'Reply with JSON only: {"reply":"customer-facing message","reasoning":"why this reply, citing triage + inventory"}'
         )
-        out = reason_json(prompt, fallback)
+        out = reason_json(prompt, fallback, api_key)
         results.append(
             {
                 "order_number": on,
                 "reply": out.get("reply", fallback["reply"]),
                 "reasoning": out.get("reasoning", fallback["reasoning"]),
                 "engine": out.get("engine", "fallback"),
+                "engine_error": out.get("engine_error"),
             }
         )
 
@@ -319,10 +326,14 @@ def build_graph():
     return graph.compile()
 
 
-def run_pipeline(store_data: Dict[str, Any]) -> OpsState:
-    """Execute the full multi-agent pipeline on a store-data dict."""
+def run_pipeline(store_data: Dict[str, Any], api_key: str | None = None) -> OpsState:
+    """Execute the full multi-agent pipeline on a store-data dict.
+
+    `api_key` (optional) is a request-supplied Gemini key from the Settings page;
+    when omitted the server key / backend/.env is used.
+    """
     app = build_graph()
-    return app.invoke({"store_data": store_data})
+    return app.invoke({"store_data": store_data, "api_key": api_key})
 
 
 def load_store_data(path: str) -> Dict[str, Any]:
