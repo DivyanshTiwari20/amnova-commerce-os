@@ -1,0 +1,176 @@
+{
+  "shop": {
+    "name": "AMnova Apparel Co.",
+    "currency": "USD",
+    "domain": "amnova-apparel.myshopify.com"
+  },
+  "inventory": [
+    { "sku": "TSHIRT-BLK-M",   "title": "Classic Black T-Shirt (M)",     "stock": 120, "reorder_threshold": 25, "reorder_qty": 200 },
+    { "sku": "HOODIE-GRY-L",   "title": "Grey Pullover Hoodie (L)",      "stock": 8,   "reorder_threshold": 15, "reorder_qty": 100 },
+    { "sku": "SNEAKER-WHT-42", "title": "White Court Sneaker (EU 42)",   "stock": 3,   "reorder_threshold": 10, "reorder_qty": 60  },
+    { "sku": "CAP-RED-OS",     "title": "Red Snapback Cap (One Size)",   "stock": 60,  "reorder_threshold": 20, "reorder_qty": 80  },
+    { "sku": "MUG-CER-01",     "title": "Ceramic Logo Mug",             "stock": 200, "reorder_threshold": 40, "reorder_qty": 150 },
+    { "sku": "BOTTLE-STL-750", "title": "Steel Water Bottle 750ml",      "stock": 45,  "reorder_threshold": 20, "reorder_qty": 100 }
+  ],
+  "orders": [
+    {
+      "id": "gid://shopify/Order/1001",
+      "order_number": "#1001",
+      "created_at": "2026-06-17T09:14:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "42.00",
+      "currency": "USD",
+      "customer": { "first_name": "Maria", "last_name": "Lopez", "email": "maria.lopez@example.com", "orders_count": 7 },
+      "billing_address":  { "name": "Maria Lopez", "city": "Austin",  "province": "TX", "country": "United States", "zip": "78701" },
+      "shipping_address": { "name": "Maria Lopez", "city": "Austin",  "province": "TX", "country": "United States", "zip": "78701" },
+      "line_items": [
+        { "sku": "TSHIRT-BLK-M", "title": "Classic Black T-Shirt (M)", "quantity": 1, "price": "22.00" },
+        { "sku": "MUG-CER-01",   "title": "Ceramic Logo Mug",          "quantity": 1, "price": "20.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1002",
+      "order_number": "#1002",
+      "created_at": "2026-06-18T02:41:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "2480.00",
+      "currency": "USD",
+      "customer": { "first_name": "John", "last_name": "Doe", "email": "jd9981@mailinator.com", "orders_count": 0 },
+      "billing_address":  { "name": "John Doe", "city": "Miami",  "province": "FL", "country": "United States", "zip": "33101" },
+      "shipping_address": { "name": "Viktor S.", "city": "Lagos", "province": "LA", "country": "Nigeria",       "zip": "100001" },
+      "line_items": [
+        { "sku": "SNEAKER-WHT-42", "title": "White Court Sneaker (EU 42)", "quantity": 12, "price": "180.00" },
+        { "sku": "HOODIE-GRY-L",   "title": "Grey Pullover Hoodie (L)",    "quantity": 4,  "price": "80.00"  }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1003",
+      "order_number": "#1003",
+      "created_at": "2026-06-17T15:02:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "240.00",
+      "currency": "USD",
+      "customer": { "first_name": "Aisha", "last_name": "Khan", "email": "aisha.khan@example.com", "orders_count": 3 },
+      "billing_address":  { "name": "Aisha Khan", "city": "Seattle", "province": "WA", "country": "United States", "zip": "98101" },
+      "shipping_address": { "name": "Aisha Khan", "city": "Seattle", "province": "WA", "country": "United States", "zip": "98101" },
+      "line_items": [
+        { "sku": "HOODIE-GRY-L",   "title": "Grey Pullover Hoodie (L)",    "quantity": 6, "price": "80.00"  },
+        { "sku": "SNEAKER-WHT-42", "title": "White Court Sneaker (EU 42)", "quantity": 1, "price": "180.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1004",
+      "order_number": "#1004",
+      "created_at": "2026-06-08T11:20:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "delayed",
+      "total_price": "64.00",
+      "currency": "USD",
+      "customer": { "first_name": "Tom", "last_name": "Becker", "email": "tom.becker@example.com", "orders_count": 12 },
+      "billing_address":  { "name": "Tom Becker", "city": "Denver", "province": "CO", "country": "United States", "zip": "80202" },
+      "shipping_address": { "name": "Tom Becker", "city": "Denver", "province": "CO", "country": "United States", "zip": "80202" },
+      "line_items": [
+        { "sku": "BOTTLE-STL-750", "title": "Steel Water Bottle 750ml", "quantity": 2, "price": "32.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1005",
+      "order_number": "#1005",
+      "created_at": "2026-06-18T07:55:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "22.00",
+      "currency": "USD",
+      "customer": { "first_name": "Grace", "last_name": "Park", "email": "grace.park@example.com", "orders_count": 2 },
+      "billing_address":  { "name": "Grace Park", "city": "Portland", "province": "OR", "country": "United States", "zip": "97201" },
+      "shipping_address": { "name": "Grace Park", "city": "Portland", "province": "OR", "country": "United States", "zip": "97201" },
+      "line_items": [
+        { "sku": "TSHIRT-BLK-M", "title": "Classic Black T-Shirt (M)", "quantity": 1, "price": "22.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1006",
+      "order_number": "#1006",
+      "created_at": "2026-06-18T08:31:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "360.00",
+      "currency": "USD",
+      "customer": { "first_name": "Liam", "last_name": "Nguyen", "email": "liam.nguyen@example.com", "orders_count": 5 },
+      "billing_address":  { "name": "Liam Nguyen", "city": "Chicago", "province": "IL", "country": "United States", "zip": "60601" },
+      "shipping_address": { "name": "Liam Nguyen", "city": "Chicago", "province": "IL", "country": "United States", "zip": "60601" },
+      "line_items": [
+        { "sku": "HOODIE-GRY-L", "title": "Grey Pullover Hoodie (L)", "quantity": 4, "price": "80.00" },
+        { "sku": "CAP-RED-OS",   "title": "Red Snapback Cap (One Size)", "quantity": 2, "price": "20.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1007",
+      "order_number": "#1007",
+      "created_at": "2026-06-18T10:05:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "410.00",
+      "currency": "USD",
+      "customer": { "first_name": "Sofia", "last_name": "Rossi", "email": "sofia.rossi@example.com", "orders_count": 1 },
+      "billing_address":  { "name": "Sofia Rossi", "city": "Boston",   "province": "MA", "country": "United States", "zip": "02108" },
+      "shipping_address": { "name": "Sofia Rossi", "city": "New York", "province": "NY", "country": "United States", "zip": "10001" },
+      "line_items": [
+        { "sku": "SNEAKER-WHT-42", "title": "White Court Sneaker (EU 42)", "quantity": 2, "price": "180.00" },
+        { "sku": "CAP-RED-OS",     "title": "Red Snapback Cap (One Size)", "quantity": 1, "price": "20.00"  }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1008",
+      "order_number": "#1008",
+      "created_at": "2026-06-18T11:42:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "60.00",
+      "currency": "USD",
+      "customer": { "first_name": "Noah", "last_name": "Smith", "email": "noah.smith@example.com", "orders_count": 9 },
+      "billing_address":  { "name": "Noah Smith", "city": "Phoenix", "province": "AZ", "country": "United States", "zip": "85001" },
+      "shipping_address": { "name": "Noah Smith", "city": "Phoenix", "province": "AZ", "country": "United States", "zip": "85001" },
+      "line_items": [
+        { "sku": "MUG-CER-01",     "title": "Ceramic Logo Mug",          "quantity": 1, "price": "20.00" },
+        { "sku": "BOTTLE-STL-750", "title": "Steel Water Bottle 750ml",  "quantity": 1, "price": "32.00" },
+        { "sku": "CAP-RED-OS",     "title": "Red Snapback Cap (One Size)","quantity": 1, "price": "20.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1009",
+      "order_number": "#1009",
+      "created_at": "2026-06-18T12:10:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "1100.00",
+      "currency": "USD",
+      "customer": { "first_name": "Elena", "last_name": "Petrova", "email": "elena.petrova@example.com", "orders_count": 18 },
+      "billing_address":  { "name": "Elena Petrova", "city": "San Diego", "province": "CA", "country": "United States", "zip": "92101" },
+      "shipping_address": { "name": "Elena Petrova", "city": "San Diego", "province": "CA", "country": "United States", "zip": "92101" },
+      "line_items": [
+        { "sku": "TSHIRT-BLK-M", "title": "Classic Black T-Shirt (M)", "quantity": 50, "price": "22.00" }
+      ]
+    },
+    {
+      "id": "gid://shopify/Order/1010",
+      "order_number": "#1010",
+      "created_at": "2026-06-18T13:27:00Z",
+      "financial_status": "paid",
+      "fulfillment_status": "unfulfilled",
+      "total_price": "52.00",
+      "currency": "USD",
+      "customer": { "first_name": "Hana", "last_name": "Suzuki", "email": "hana.suzuki@example.com", "orders_count": 4 },
+      "billing_address":  { "name": "Hana Suzuki", "city": "Sacramento", "province": "CA", "country": "United States", "zip": "95814" },
+      "shipping_address": { "name": "Hana Suzuki", "city": "Sacramento", "province": "CA", "country": "United States", "zip": "95814" },
+      "line_items": [
+        { "sku": "CAP-RED-OS",   "title": "Red Snapback Cap (One Size)", "quantity": 1, "price": "20.00" },
+        { "sku": "TSHIRT-BLK-M", "title": "Classic Black T-Shirt (M)",   "quantity": 1, "price": "22.00" },
+        { "sku": "MUG-CER-01",   "title": "Ceramic Logo Mug",            "quantity": 1, "price": "10.00" }
+      ]
+    }
+  ]
+}
