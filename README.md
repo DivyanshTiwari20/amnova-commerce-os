@@ -63,7 +63,7 @@ system falls back to a deterministic heuristic and labels every result
 | Layer     | Technology                                                        |
 | --------- | ----------------------------------------------------------------- |
 | Backend   | Python · FastAPI · LangGraph                                       |
-| LLM       | Google Gemini (`gemini-2.0-flash`) via `google-generativeai`      |
+| LLM       | Google Gemini (`gemini-2.5-flash-lite`) via `google-generativeai`      |
 | Frontend  | React (Vite) + Tailwind CSS + shadcn/ui (light SaaS theme)        |
 | State     | In-memory Python dict (no database)                               |
 

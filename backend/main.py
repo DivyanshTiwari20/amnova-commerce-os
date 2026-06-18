@@ -30,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from agents import load_store_data, run_pipeline
-from llm import check_key, llm_status
+from llm import MODEL_NAME, check_key, llm_status
 
 DATA_PATH = os.path.join(os.path.dirname(__file__), "store_data.json")
 
@@ -124,7 +124,7 @@ def _engine_summary(state) -> dict:
         if it.get("engine_error") and not error:
             error = it["engine_error"]
     if "gemini" in engines:
-        return {"engine": "gemini", "label": "Gemini live (gemini-2.0-flash)", "error": None}
+        return {"engine": "gemini", "label": f"Gemini live ({MODEL_NAME})", "error": None}
     if error:
         short = error.splitlines()[0][:160]
         return {"engine": "fallback", "label": f"Fallback used — Gemini call failed: {short}", "error": error}

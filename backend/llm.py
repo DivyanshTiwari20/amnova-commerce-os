@@ -1,7 +1,7 @@
 """
 Gemini LLM helper for AMnova Commerce OS.
 
-Primary path: Google Gemini (gemini-2.0-flash) via the google-generativeai
+Primary path: Google Gemini (gemini-2.5-flash-lite) via the google-generativeai
 library. The API key can come from (in priority order):
   1. a key passed at request time (the in-app Settings page), or
   2. the GEMINI_API_KEY environment variable / backend/.env.
@@ -16,7 +16,7 @@ import json
 import os
 import re
 
-MODEL_NAME = "gemini-2.0-flash"
+MODEL_NAME = "gemini-2.5-flash-lite"
 
 _genai = None  # cached imported module
 
