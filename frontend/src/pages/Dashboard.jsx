@@ -1,197 +1,267 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Fragment, useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import DecisionBadge from "@/components/DecisionBadge";
 import {
   ShieldCheck,
   Package,
   MessageSquare,
   Inbox,
-  ShieldAlert,
-  AlertCircle,
-  PackageX,
+  Activity,
+  CheckCircle2,
   Sparkles,
-  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Zap,
 } from "lucide-react";
 
-function Stat({ label, value, sub, Icon, tone = "default" }) {
-  const toneCls = {
-    default: "text-foreground",
-    danger: "text-red-600",
-    warning: "text-amber-600",
-    success: "text-green-600",
-  }[tone];
+/* ---------- tiny visual helpers (no chart lib) ---------- */
+
+function toneFor(score) {
+  // higher = safer/better
+  if (score >= 80) return { ring: "#10b981", text: "text-emerald-600" };
+  if (score >= 50) return { ring: "#f59e0b", text: "text-amber-600" };
+  return { ring: "#ef4444", text: "text-red-600" };
+}
+
+function ScoreGauge({ value, size = 40 }) {
+  if (value == null) return <span className="text-muted-foreground">—</span>;
+  const r = (size - 6) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, value));
+  const { ring, text } = toneFor(value);
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e5e7eb" strokeWidth="4" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={ring}
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c - (pct / 100) * c}
+        />
+      </svg>
+      <span className={`absolute inset-0 flex items-center justify-center text-xs font-semibold ${text}`}>
+        {Math.round(value)}
+      </span>
+    </div>
+  );
+}
+
+function Sparkbars({ seed = 4, className = "bg-primary/30" }) {
+  const bars = Array.from({ length: 10 }, (_, i) => 25 + (Math.sin(seed * (i + 1.3)) * 0.5 + 0.5) * 70);
+  return (
+    <div className="flex h-10 items-end gap-0.5">
+      {bars.map((h, i) => (
+        <span key={i} className={`w-1.5 rounded-sm ${className}`} style={{ height: `${h}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function StatCard({ label, value, sub, Icon, sparkClass, seed }) {
   return (
     <Card>
-      <CardContent className="flex items-center justify-between p-5">
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className={`mt-1 text-3xl font-semibold ${toneCls}`}>{value}</p>
-          {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
+      <CardContent className="p-5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">{label}</span>
+          <Icon className="h-4 w-4 text-muted-foreground" />
         </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <Icon className="h-5 w-5" />
+        <div className="mt-2 flex items-end justify-between">
+          <div>
+            <p className="text-3xl font-semibold tracking-tight">{value}</p>
+            {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
+          </div>
+          <Sparkbars seed={seed} className={sparkClass} />
         </div>
       </CardContent>
     </Card>
   );
 }
 
-const STEPS = [
-  {
-    Icon: ShieldCheck,
-    title: "1 · Triage",
-    body: "Screens every order for fraud risk and decides to fulfill, review, or hold it.",
-  },
-  {
-    Icon: Package,
-    title: "2 · Inventory",
-    body: "Checks approved orders against stock and flags products to reorder.",
-  },
-  {
-    Icon: MessageSquare,
-    title: "3 · Support",
-    body: "Drafts the customer reply, aware of why an order was held or delayed.",
-  },
-];
+function MeterBar({ value, tone }) {
+  const colors = { risk: "bg-red-500", ok: "bg-emerald-500", warn: "bg-amber-500" };
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+        <div className={`h-full rounded-full ${colors[tone]}`} style={{ width: `${Math.min(100, value)}%` }} />
+      </div>
+      <span className="w-7 text-xs text-muted-foreground">{Math.round(value)}</span>
+    </div>
+  );
+}
 
-export default function Dashboard({ data, results, loading }) {
+/* ---------- page ---------- */
+
+export default function Dashboard({ data, results, loading, onRun }) {
+  const [open, setOpen] = useState({});
   const orders = data?.orders || [];
   const inventory = data?.inventory || [];
   const lowStockFromData = inventory.filter((i) => i.stock <= i.reorder_threshold).length;
 
-  const counts = { fulfill: 0, review: 0, hold: 0 };
-  (results?.triage || []).forEach((t) => (counts[t.decision] = (counts[t.decision] || 0) + 1));
-  const reasonByOrder = {};
-  (results?.triage || []).forEach((t) => (reasonByOrder[t.order_number] = t));
+  const triageByOrder = {};
+  (results?.triage || []).forEach((t) => (triageByOrder[t.order_number] = t));
+  const invByOrder = {};
+  (results?.inventory?.per_order || []).forEach((p) => (invByOrder[p.order_number] = p));
   const replyByOrder = {};
   (results?.support || []).forEach((s) => (replyByOrder[s.order_number] = s));
 
+  const counts = { fulfill: 0, review: 0, hold: 0 };
+  (results?.triage || []).forEach((t) => (counts[t.decision] = (counts[t.decision] || 0) + 1));
+  const avgScore = results
+    ? Math.round(results.triage.reduce((a, t) => a + (100 - t.risk_score), 0) / (results.triage.length || 1))
+    : null;
+  const activeIssues = results
+    ? counts.hold + counts.review + results.inventory.low_stock_flags.length
+    : null;
+
+  function issuePills(o) {
+    const on = o.order_number;
+    const t = triageByOrder[on];
+    if (!t) return <span className="text-muted-foreground">—</span>;
+    const pills = [];
+    if (t.decision === "hold") pills.push(["destructive", "On hold"]);
+    else if (t.decision === "review") pills.push(["warning", "Needs review"]);
+    else pills.push(["success", "Cleared"]);
+    if (o.fulfillment_status === "delayed") pills.push(["warning", "Delayed"]);
+    const inv = invByOrder[on];
+    if (inv && !inv.fulfillable) pills.push(["destructive", "Stock short"]);
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {pills.map(([v, label]) => (
+          <Badge key={label} variant={v}>
+            {label}
+          </Badge>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* What it does */}
-      <Card className="border-primary/20 bg-primary/[0.03]">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="h-4 w-4 text-primary" />
-            What this does
-          </CardTitle>
-          <CardDescription>
-            Three AI agents process your orders as a team. Click <strong>Run agents</strong> to
-            screen orders for fraud, check stock, and draft customer replies — automatically.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {STEPS.map(({ Icon, title, body }, i) => (
-              <div key={title} className="relative flex gap-3 rounded-lg border bg-white p-4">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{body}</p>
-                </div>
-                {i < STEPS.length - 1 && (
-                  <ArrowRight className="absolute -right-3 top-1/2 hidden h-4 w-4 -translate-y-1/2 text-muted-foreground/40 sm:block" />
-                )}
-              </div>
-            ))}
+      {/* KPI cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Orders monitored" value={orders.length} sub="this session" Icon={Inbox} seed={3} sparkClass="bg-primary/30" />
+        <StatCard label="Avg. safety score" value={avgScore ?? "—"} sub={results ? "higher is safer" : "run agents to see"} Icon={ShieldCheck} seed={7} sparkClass="bg-emerald-400/40" />
+        <StatCard label="Active issues" value={activeIssues ?? "—"} sub={results ? "holds, reviews, low stock" : "run agents to see"} Icon={Activity} seed={5} sparkClass="bg-amber-400/40" />
+        <StatCard label="Ready to fulfill" value={results ? counts.fulfill : "—"} sub="cleared orders" Icon={CheckCircle2} seed={9} sparkClass="bg-primary/30" />
+      </div>
+
+      {/* Action bar (reference-style) */}
+      <Card className="border-primary/15 bg-primary/[0.03]">
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-semibold">Run the AI ops pipeline</p>
+              <p className="text-sm text-muted-foreground">
+                Triage screens orders for fraud → Inventory checks stock → Support drafts replies.
+              </p>
+            </div>
           </div>
+          <Button
+            onClick={onRun}
+            disabled={loading || !data}
+            className="bg-amber-400 font-semibold text-slate-900 hover:bg-amber-500"
+          >
+            <Zap className="h-4 w-4" />
+            {loading ? "Running…" : "Run agents"}
+          </Button>
         </CardContent>
       </Card>
 
-      {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Total orders" value={orders.length} Icon={Inbox} />
-        <Stat
-          label="On hold"
-          value={results ? counts.hold : "—"}
-          sub={results ? "blocked for fraud check" : "run agents to see"}
-          Icon={ShieldAlert}
-          tone={results && counts.hold ? "danger" : "default"}
-        />
-        <Stat
-          label="Needs review"
-          value={results ? counts.review : "—"}
-          sub={results ? "manual approval" : "run agents to see"}
-          Icon={AlertCircle}
-          tone={results && counts.review ? "warning" : "default"}
-        />
-        <Stat
-          label="Low-stock SKUs"
-          value={results ? results.inventory.low_stock_flags.length : lowStockFromData}
-          sub="need reordering"
-          Icon={PackageX}
-          tone={lowStockFromData ? "warning" : "default"}
-        />
-      </div>
-
-      {/* Empty / loading state */}
-      {!results && (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-              <Sparkles className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <div>
-              <p className="font-medium">
-                {loading ? "Agents are working…" : "No run yet"}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {loading
-                  ? "Screening orders, checking stock, and drafting replies."
-                  : "Click “Run agents” in the top bar to process the orders below."}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Order decisions */}
+      {/* Orders table (reference-style: gauge + meter + issue pills) */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Orders</CardTitle>
-          <CardDescription>
-            {results
-              ? "Triage decision and reason for each order."
-              : "Live orders from the store. Decisions appear here after a run."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent className="p-0">
+          <div className="flex items-center justify-between border-b px-5 py-4">
+            <div>
+              <h2 className="font-semibold">Monitored orders</h2>
+              <p className="text-xs text-muted-foreground">
+                {results ? "Risk-scored by the Triage agent. Click a row for the customer reply." : "Run the agents to score these orders."}
+              </p>
+            </div>
+            {results && (
+              <Badge variant={results.engine === "gemini" ? "success" : "secondary"}>
+                {results.engine === "gemini" ? "Live · Gemini" : "Demo mode"}
+              </Badge>
+            )}
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Customer</TableHead>
+                <TableHead className="pl-5">Order</TableHead>
+                <TableHead>Score</TableHead>
+                <TableHead>Risk</TableHead>
                 <TableHead>Total</TableHead>
-                <TableHead>Fulfillment</TableHead>
-                <TableHead>Decision</TableHead>
-                <TableHead className="w-[38%]">Why</TableHead>
+                <TableHead>Issues</TableHead>
+                <TableHead className="pr-5 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {orders.map((o) => {
-                const t = reasonByOrder[o.order_number];
+                const on = o.order_number;
+                const t = triageByOrder[on];
+                const safety = t ? 100 - t.risk_score : null;
+                const isOpen = open[on];
+                const reply = replyByOrder[on];
                 return (
-                  <TableRow key={o.id}>
-                    <TableCell className="font-medium">{o.order_number}</TableCell>
-                    <TableCell>
-                      {o.customer.first_name} {o.customer.last_name}
-                    </TableCell>
-                    <TableCell>${o.total_price}</TableCell>
-                    <TableCell>
-                      {o.fulfillment_status === "delayed" ? (
-                        <Badge variant="warning">delayed</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">{o.fulfillment_status}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {t ? <DecisionBadge decision={t.decision} /> : <span className="text-muted-foreground">—</span>}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{t ? t.reason : "—"}</TableCell>
-                  </TableRow>
+                  <Fragment key={on}>
+                    <TableRow className="cursor-pointer" onClick={() => setOpen((s) => ({ ...s, [on]: !s[on] }))}>
+                      <TableCell className="pl-5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
+                            {o.customer.first_name[0]}
+                          </div>
+                          <div>
+                            <p className="font-medium leading-tight">{on}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {o.customer.first_name} {o.customer.last_name}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell><ScoreGauge value={safety} /></TableCell>
+                      <TableCell>
+                        {t ? <MeterBar value={t.risk_score} tone={t.risk_score >= 60 ? "risk" : t.risk_score >= 30 ? "warn" : "ok"} /> : <span className="text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell className="font-medium">${o.total_price}</TableCell>
+                      <TableCell>{issuePills(o)}</TableCell>
+                      <TableCell className="pr-5 text-right">
+                        <Button variant="outline" size="sm" disabled={!t} onClick={(e) => { e.stopPropagation(); setOpen((s) => ({ ...s, [on]: !s[on] })); }}>
+                          {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          Details
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                    {isOpen && t && (
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableCell colSpan={6} className="px-5">
+                          <div className="grid gap-4 py-2 md:grid-cols-2">
+                            <div>
+                              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                <ShieldCheck className="h-3.5 w-3.5" /> Triage reasoning
+                              </p>
+                              <p className="text-sm">{t.reason}</p>
+                            </div>
+                            <div>
+                              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                <MessageSquare className="h-3.5 w-3.5" /> Draft customer reply
+                              </p>
+                              <p className="text-sm">{reply ? reply.reply : "—"}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
                 );
               })}
             </TableBody>
@@ -199,66 +269,33 @@ export default function Dashboard({ data, results, loading }) {
         </CardContent>
       </Card>
 
-      {/* Inventory + Support, side by side after a run */}
+      {/* Inventory reorder alerts */}
       {results && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Inventory */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Package className="h-4 w-4 text-primary" /> Inventory agent
-              </CardTitle>
-              <CardDescription>Reorder alerts for low or at-risk stock.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
+        <Card>
+          <CardContent className="p-0">
+            <div className="flex items-center gap-2 border-b px-5 py-4">
+              <Package className="h-4 w-4 text-primary" />
+              <h2 className="font-semibold">Inventory · reorder alerts</h2>
+            </div>
+            <div className="p-5">
               {results.inventory.low_stock_flags.length === 0 ? (
                 <p className="text-sm text-muted-foreground">All stock levels are healthy.</p>
               ) : (
-                results.inventory.low_stock_flags.map((f) => (
-                  <div key={f.sku} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-medium">{f.sku}</span>
-                      <Badge variant={f.projected <= 0 ? "destructive" : "warning"}>
-                        {f.on_hand} in stock
-                      </Badge>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {results.inventory.low_stock_flags.map((f) => (
+                    <div key={f.sku} className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-medium">{f.sku}</span>
+                        <Badge variant={f.projected <= 0 ? "destructive" : "warning"}>{f.on_hand} in stock</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">{f.reorder_note}</p>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{f.reorder_note}</p>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
-              {results.inventory.skipped_held_orders.length > 0 && (
-                <p className="pt-1 text-xs text-muted-foreground">
-                  Skipped (held by triage): {results.inventory.skipped_held_orders.join(", ")}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Support */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <MessageSquare className="h-4 w-4 text-primary" /> Support agent
-              </CardTitle>
-              <CardDescription>Draft customer replies for each order.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
-                {results.support.map((s) => (
-                  <div key={s.order_number} className="rounded-lg border p-3">
-                    <div className="mb-1 flex items-center gap-2">
-                      <span className="text-xs font-semibold">{s.order_number}</span>
-                      {reasonByOrder[s.order_number] && (
-                        <DecisionBadge decision={reasonByOrder[s.order_number].decision} />
-                      )}
-                    </div>
-                    <p className="text-sm">{s.reply}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

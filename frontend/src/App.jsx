@@ -83,7 +83,11 @@ export default function App() {
                 {usingLive ? "Live · Gemini" : "Demo mode"}
               </Badge>
             )}
-            <Button onClick={runAgents} disabled={loading || !data}>
+            <Button
+              onClick={runAgents}
+              disabled={loading || !data}
+              className="bg-amber-400 font-semibold text-slate-900 shadow-sm hover:bg-amber-500"
+            >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               {loading ? "Running…" : "Run agents"}
             </Button>
@@ -110,7 +114,9 @@ export default function App() {
             </div>
           )}
 
-          {page === "dashboard" && <Dashboard data={data} results={results} loading={loading} />}
+          {page === "dashboard" && (
+            <Dashboard data={data} results={results} loading={loading} onRun={runAgents} />
+          )}
           {page === "settings" && <Settings apiKey={apiKey} onSave={saveKey} apiUrl={API_URL} />}
         </main>
       </div>
