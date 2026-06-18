@@ -64,7 +64,7 @@ system falls back to a deterministic heuristic and labels every result
 | --------- | ----------------------------------------------------------------- |
 | Backend   | Python · FastAPI · LangGraph                                       |
 | LLM       | Google Gemini (`gemini-2.0-flash`) via `google-generativeai`      |
-| Frontend  | React (single-page, Vite) + Tailwind CSS                          |
+| Frontend  | React (Vite) + Tailwind CSS + shadcn/ui (light SaaS theme)        |
 | State     | In-memory Python dict (no database)                               |
 
 ### Project structure
@@ -78,8 +78,10 @@ AMnova Commerce OS/
 │   ├── main.py           # CLI entry point AND FastAPI app (`app`)
 │   ├── requirements.txt
 │   └── .env.example      # GEMINI_API_KEY
-├── frontend/
-│   ├── src/App.jsx       # dashboard: data tables, Run Agents, activity cards
+├── frontend/             # React + Tailwind + shadcn/ui (light theme, sidebar)
+│   ├── src/App.jsx       # app shell: sidebar + topbar + page routing
+│   ├── src/pages/        # Dashboard (stats, orders, agent results) + Settings
+│   ├── src/components/   # Sidebar, DecisionBadge, ui/ (shadcn primitives)
 │   └── .env.example      # VITE_API_URL
 ├── render.yaml           # Render Blueprint (both services)
 └── README.md

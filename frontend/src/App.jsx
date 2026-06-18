@@ -1,149 +1,35 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import Sidebar from "@/components/Sidebar";
+import Dashboard from "@/pages/Dashboard";
+import Settings from "@/pages/Settings";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Play, Loader2, AlertTriangle } from "lucide-react";
 
-// Backend URL is configurable for local dev vs. deployed (Render) frontends.
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
-const KEY_STORE = "amnova_gemini_key"; // browser-stored Gemini key (Settings page)
+const KEY_STORE = "amnova_gemini_key";
 
-const STATUS_STYLES = {
-  fulfill: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30",
-  review: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
-  hold: "bg-rose-500/15 text-rose-300 ring-rose-500/30",
+const PAGE_META = {
+  dashboard: { title: "Operations dashboard", subtitle: "AI agents that screen, stock-check, and reply." },
+  settings: { title: "Settings", subtitle: "Connect your Gemini API key." },
 };
 
-function StatusBadge({ status }) {
-  const cls = STATUS_STYLES[status] || "bg-slate-500/15 text-slate-300 ring-slate-500/30";
-  return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset ${cls}`}>
-      {status}
-    </span>
-  );
-}
-
-function Card({ title, subtitle, accent, children }) {
-  return (
-    <div className="rounded-2xl border border-slate-700/60 bg-slate-800/40 p-5 shadow-lg">
-      <div className="mb-4 flex items-center gap-3">
-        <span className={`h-2.5 w-2.5 rounded-full ${accent}`} />
-        <div>
-          <h3 className="text-base font-semibold text-slate-100">{title}</h3>
-          {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
-        </div>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function SettingsModal({ open, onClose, savedKey, onSave }) {
-  const [draft, setDraft] = useState(savedKey || "");
-  const [testing, setTesting] = useState(false);
-  const [result, setResult] = useState(null);
-
-  useEffect(() => {
-    setDraft(savedKey || "");
-    setResult(null);
-  }, [savedKey, open]);
-
-  if (!open) return null;
-
-  async function testKey() {
-    setTesting(true);
-    setResult(null);
-    try {
-      const res = await fetch(`${API_URL}/test-key`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: draft.trim() }),
-      });
-      setResult(await res.json());
-    } catch (e) {
-      setResult({ ok: false, message: `Could not reach backend: ${e.message}` });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-800 p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Settings · Gemini API key</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
-        </div>
-
-        <p className="mb-4 text-sm text-slate-400">
-          Paste your own Google Gemini API key to power the agents with live reasoning.
-          The key is stored only in <span className="text-slate-200">your browser</span> (localStorage)
-          and sent to the backend with each run. Leave it empty to use the deterministic fallback.
-          Get a key at{" "}
-          <a className="text-indigo-400 underline" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
-            aistudio.google.com/app/apikey
-          </a>.
-        </p>
-
-        <label className="mb-1 block text-xs uppercase tracking-wide text-slate-500">API key</label>
-        <input
-          type="password"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="AIza... or your key"
-          className="mb-3 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400"
-        />
-
-        {result && (
-          <div
-            className={`mb-3 rounded-lg px-3 py-2 text-sm ${
-              result.ok ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"
-            }`}
-          >
-            {result.message}
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={testKey}
-            disabled={testing || !draft.trim()}
-            className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-          >
-            {testing ? "Testing…" : "Test key"}
-          </button>
-          <button
-            onClick={() => { onSave(draft.trim()); onClose(); }}
-            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-400"
-          >
-            Save
-          </button>
-          <button
-            onClick={() => { setDraft(""); onSave(""); setResult(null); }}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 hover:text-rose-300"
-          >
-            Clear key
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
+  const [page, setPage] = useState("dashboard");
   const [data, setData] = useState(null);
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [apiKey, setApiKey] = useState("");
-  const [showSettings, setShowSettings] = useState(false);
 
   async function loadData() {
     try {
       const res = await fetch(`${API_URL}/data`);
       if (!res.ok) throw new Error(`GET /data -> ${res.status}`);
       setData(await res.json());
+      setError(null);
     } catch (e) {
-      setError(`Could not reach backend at ${API_URL}. ${e.message}`);
+      setError(`Could not reach the backend at ${API_URL}. Is it running? (${e.message})`);
     }
   }
 
@@ -159,6 +45,7 @@ export default function App() {
   }
 
   async function runAgents() {
+    setPage("dashboard");
     setLoading(true);
     setError(null);
     try {
@@ -170,240 +57,62 @@ export default function App() {
       if (!res.ok) throw new Error(`POST /run -> ${res.status}`);
       setResults(await res.json());
     } catch (e) {
-      setError(`Agent run failed. ${e.message}`);
+      setError(`The agent run failed. (${e.message})`);
     } finally {
       setLoading(false);
     }
   }
 
-  const triageByOrder = {};
-  (results?.triage || []).forEach((t) => (triageByOrder[t.order_number] = t));
-
+  const meta = PAGE_META[page];
   const usingLive = results?.engine === "gemini";
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-200">
-      <SettingsModal
-        open={showSettings}
-        onClose={() => setShowSettings(false)}
-        savedKey={apiKey}
-        onSave={saveKey}
-      />
+    <div className="flex min-h-screen bg-muted/40 text-foreground">
+      <Sidebar current={page} onNavigate={setPage} keySet={!!apiKey} />
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
-        {/* Header */}
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-white/80 px-8 backdrop-blur">
           <div>
-            <h1 className="text-2xl font-bold text-white">AMnova Commerce OS</h1>
-            <p className="text-sm text-slate-400">
-              Multi-agent e-commerce operations · Orchestrator → Triage → Inventory → Support
-            </p>
-            {results?.llm && <p className="mt-1 text-xs text-slate-500">LLM engine: {results.llm}</p>}
+            <h1 className="text-lg font-semibold leading-tight">{meta.title}</h1>
+            <p className="text-xs text-muted-foreground">{meta.subtitle}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSettings(true)}
-              className="rounded-xl border border-slate-600 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-700"
-            >
-              ⚙ Settings
-            </button>
-            <button
-              onClick={runAgents}
-              disabled={loading}
-              className="rounded-xl bg-indigo-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? "Running agents…" : "▶ Run Agents"}
-            </button>
+          <div className="flex items-center gap-3">
+            {results && (
+              <Badge variant={usingLive ? "success" : "secondary"}>
+                {usingLive ? "Live · Gemini" : "Demo mode"}
+              </Badge>
+            )}
+            <Button onClick={runAgents} disabled={loading || !data}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              {loading ? "Running…" : "Run agents"}
+            </Button>
           </div>
         </header>
 
-        {/* Key status banner */}
-        <div
-          className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-2.5 text-sm ${
-            apiKey
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-          }`}
-        >
-          <span>
-            {apiKey
-              ? "Gemini API key set in this browser — agents will use live reasoning."
-              : "No API key set — agents run on the deterministic fallback. Add a key in Settings for live Gemini."}
-          </span>
-          <button onClick={() => setShowSettings(true)} className="underline opacity-80 hover:opacity-100">
-            {apiKey ? "Manage" : "Add key"}
-          </button>
-        </div>
-
-        {error && (
-          <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-            {error}
-          </div>
-        )}
-
-        {/* Store data tables */}
-        <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card title="Orders" subtitle={`${data?.orders?.length || 0} orders`} accent="bg-indigo-400">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-3">Order</th>
-                    <th className="py-2 pr-3">Customer</th>
-                    <th className="py-2 pr-3">Total</th>
-                    <th className="py-2 pr-3">Fulfillment</th>
-                    <th className="py-2">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-700/50">
-                  {(data?.orders || []).map((o) => {
-                    const t = triageByOrder[o.order_number];
-                    return (
-                      <tr key={o.id}>
-                        <td className="py-2 pr-3 font-medium text-slate-100">{o.order_number}</td>
-                        <td className="py-2 pr-3 text-slate-300">
-                          {o.customer.first_name} {o.customer.last_name}
-                        </td>
-                        <td className="py-2 pr-3 text-slate-300">${o.total_price}</td>
-                        <td className="py-2 pr-3">
-                          <span className={o.fulfillment_status === "delayed" ? "text-amber-300" : "text-slate-400"}>
-                            {o.fulfillment_status}
-                          </span>
-                        </td>
-                        <td className="py-2">{t ? <StatusBadge status={t.decision} /> : <span className="text-slate-600">—</span>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        {/* Page content */}
+        <main className="flex-1 p-8">
+          {error && (
+            <div className="mb-6 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
             </div>
-          </Card>
+          )}
 
-          <Card title="Inventory" subtitle={`${data?.inventory?.length || 0} SKUs`} accent="bg-cyan-400">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-3">SKU</th>
-                    <th className="py-2 pr-3">Title</th>
-                    <th className="py-2 pr-3">Stock</th>
-                    <th className="py-2">Threshold</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-700/50">
-                  {(data?.inventory || []).map((it) => {
-                    const low = it.stock <= it.reorder_threshold;
-                    return (
-                      <tr key={it.sku}>
-                        <td className="py-2 pr-3 font-mono text-xs text-slate-300">{it.sku}</td>
-                        <td className="py-2 pr-3 text-slate-300">{it.title}</td>
-                        <td className={`py-2 pr-3 font-semibold ${low ? "text-rose-300" : "text-slate-200"}`}>
-                          {it.stock}
-                        </td>
-                        <td className="py-2 text-slate-400">{it.reorder_threshold}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {!usingLive && results?.engine_error && page === "dashboard" && (
+            <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <span className="font-medium">Demo mode: </span>
+              the Gemini call didn't succeed, so built-in rules were used.{" "}
+              {results.engine_error.split("\n")[0]}{" "}
+              <button onClick={() => setPage("settings")} className="font-medium underline">
+                Update your key
+              </button>
             </div>
-          </Card>
-        </div>
+          )}
 
-        {/* Agent activity */}
-        {results && (
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-semibold text-white">Agent activity</h2>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  usingLive ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-500/20 text-slate-300"
-                }`}
-              >
-                {usingLive ? "live · gemini" : "fallback"}
-              </span>
-            </div>
-
-            {!usingLive && results.engine_error && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-                Gemini call did not succeed, so the deterministic fallback was used. Details:{" "}
-                {results.engine_error.split("\n")[0]}
-              </div>
-            )}
-
-            {/* TriageAgent */}
-            <Card title="① TriageAgent" subtitle="Fraud & order-risk scoring" accent="bg-rose-400">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {results.triage.map((t) => (
-                  <div key={t.order_number} className="rounded-xl bg-slate-900/50 p-3">
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="font-medium text-slate-100">{t.order_number}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500">risk {t.risk_score}</span>
-                        <StatusBadge status={t.decision} />
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-400">{t.reason}</p>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* InventoryAgent */}
-            <Card title="② InventoryAgent" subtitle="Stock checks & reorder notes" accent="bg-cyan-400">
-              <p className="mb-3 text-xs text-slate-400">
-                Skipped (held by triage): {results.inventory.skipped_held_orders.join(", ") || "none"}
-              </p>
-              {results.inventory.low_stock_flags.length === 0 ? (
-                <p className="text-sm text-slate-400">No low-stock SKUs.</p>
-              ) : (
-                <div className="space-y-2">
-                  {results.inventory.low_stock_flags.map((f) => (
-                    <div key={f.sku} className="rounded-xl bg-slate-900/50 p-3">
-                      <div className="mb-1 flex items-center justify-between">
-                        <span className="font-mono text-xs text-rose-300">{f.sku}</span>
-                        <span className="text-xs text-slate-500">
-                          on hand {f.on_hand} · projected {f.projected}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400">{f.reorder_note}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            {/* SupportAgent */}
-            <Card title="③ SupportAgent" subtitle="Customer replies (aware of triage + inventory)" accent="bg-emerald-400">
-              <div className="space-y-3">
-                {results.support.map((s) => (
-                  <div key={s.order_number} className="rounded-xl bg-slate-900/50 p-3">
-                    <div className="mb-1 font-medium text-slate-100">{s.order_number}</div>
-                    <p className="text-sm text-slate-200">{s.reply}</p>
-                    <p className="mt-1 text-xs italic text-slate-500">why: {s.reasoning}</p>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Final statuses */}
-            <Card title="Final order statuses" subtitle="Consolidated decisions" accent="bg-indigo-400">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {results.final.map((f) => (
-                  <div key={f.order_number} className="rounded-xl bg-slate-900/50 p-3 text-center">
-                    <div className="mb-2 font-medium text-slate-100">{f.order_number}</div>
-                    <StatusBadge status={f.status} />
-                    <div className="mt-2 text-xs text-slate-500">risk {f.risk_score}</div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        )}
-
-        <footer className="mt-10 text-center text-xs text-slate-600">
-          AMnova Commerce OS · FastAPI + LangGraph + Gemini · React + Tailwind
-        </footer>
+          {page === "dashboard" && <Dashboard data={data} results={results} loading={loading} />}
+          {page === "settings" && <Settings apiKey={apiKey} onSave={saveKey} apiUrl={API_URL} />}
+        </main>
       </div>
     </div>
   );
