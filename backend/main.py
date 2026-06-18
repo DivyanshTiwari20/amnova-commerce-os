@@ -19,6 +19,13 @@ try:
 except (AttributeError, ValueError):
     pass
 
+# Make sibling modules importable whether launched as `python backend/main.py`
+# or `uvicorn backend.main:app` (run from the project root).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from agents import load_store_data, run_pipeline
 from llm import llm_status
 
@@ -83,6 +90,47 @@ def print_report(state):
         print(f"  {icon} {f['order_number']:<7} {f['status'].upper():<8} "
               f"risk={f['risk_score']:<3} stock={fulfill}")
     print(_hr("="))
+
+
+# --------------------------------------------------------------------------- #
+# FastAPI app (Layer 2) — `uvicorn backend.main:app`
+# --------------------------------------------------------------------------- #
+app = FastAPI(title="AMnova Commerce OS", version="0.2.0")
+
+# CORS open so the Vite dev server (and a deployed frontend) can call us.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+def root():
+    return {"service": "AMnova Commerce OS", "llm": llm_status(), "endpoints": ["/data", "/run"]}
+
+
+@app.get("/data")
+def get_data():
+    """Return the raw store data (orders + inventory)."""
+    return load_store_data(DATA_PATH)
+
+
+@app.post("/run")
+def run():
+    """Run the LangGraph multi-agent pipeline and return structured results."""
+    store_data = load_store_data(DATA_PATH)
+    state = run_pipeline(store_data)
+    return {
+        "llm": llm_status(),
+        "log": state["log"],
+        "triage": state["triage"],
+        "inventory": state["inventory"],
+        "support": state["support"],
+        "final": state["final"],
+    }
 
 
 def main():
