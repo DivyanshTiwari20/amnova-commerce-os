@@ -20,12 +20,29 @@ _model = None
 _init_error = None
 
 
+def _load_dotenv():
+    """Minimal .env loader (stdlib only) so GEMINI_API_KEY is picked up from
+    backend/.env without an extra dependency. Existing env vars win."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key, value = key.strip(), value.strip().strip('"').strip("'")
+            os.environ.setdefault(key, value)
+
+
 def _get_model():
     """Lazily configure and cache the Gemini model. Returns None if unavailable."""
     global _model, _init_error
     if _model is not None or _init_error is not None:
         return _model
 
+    _load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         _init_error = "GEMINI_API_KEY not set"
